@@ -12,7 +12,7 @@ SmallestKLength::~SmallestKLength() = default;
 std::string SmallestKLength::Resolve(std::string s, int k, char letter,
                                      int rep) {
   auto req = rep;
-  auto num_letters = std::count(s.begin(), s.end(), letter);
+  auto num_letters = std::ranges::count(s.begin(), s.end(), letter);
   std::string result;
 
   for (auto it = s.begin(); it != s.end(); ++it) {

@@ -1,0 +1,17 @@
+{
+  "dependencies": [
+    "benchmark",
+    "boost-headers",
+    "boost-locale",
+    {
+      "name": "boost-stacktrace",
+      "features": [
+        "backtrace"
+      ]
+    },
+    "entt",
+    "gtest",
+    "scnlib",
+    "spdlog"
+  ]
+}

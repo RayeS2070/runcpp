@@ -1,3 +1,6 @@
+# ccache
+.ccache
+
 # IDE
 .idea
 .kdev4

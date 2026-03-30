@@ -1,146 +1,208 @@
 {
-    "version": 6,
-    "configurePresets": [
-        {
-            "name": "base",
-            "hidden": true,
-            "generator": "Ninja",
-            "cacheVariables": {
-                "CMAKE_INSTALL_PREFIX": "${sourceDir}/install/${presetName}",
-                "CMAKE_EXPORT_COMPILE_COMMANDS": true,
-                "CMAKE_CXX_EXTENSIONS": false
-            }
-        },
-        {
-            "name": "debug",
-            "inherits": [
-                "base"
-            ],
-            "hidden": true,
-            "binaryDir": "${sourceDir}/build_debug/${presetName}",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug"
-            }
-        },
-        {
-            "name": "release",
-            "inherits": [
-                "base"
-            ],
-            "hidden": true,
-            "binaryDir": "${sourceDir}/build_release/${presetName}",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "RelWithDebInfo"
-            }
-        },
-        {
-            "name": "gcc",
-            "hidden": true,
-            "description": "Using compilers: C = /usr/bin/gcc, CXX = /usr/bin/g++",
-            "cacheVariables": {
-                "CMAKE_C_COMPILER": "/usr/bin/gcc",
-                "CMAKE_CXX_COMPILER": "/usr/bin/g++"
-            }
-        },
-        {
-            "name": "gcc_debug",
-            "displayName": "gcc-debug",
-            "inherits": [
-                "gcc",
-                "debug"
-            ]
-        },
-        {
-            "name": "gcc_release",
-            "displayName": "gcc-release",
-            "inherits": [
-                "gcc",
-                "release"
-            ]
-        },
-        {
-            "name": "gcc_13",
-            "inherits": "base",
-            "hidden": true,
-            "description": "Using compilers: C = /usr/bin/gcc, CXX = /usr/bin/g++",
-            "cacheVariables": {
-                "CMAKE_C_COMPILER": "/usr/bin/gcc-13",
-                "CMAKE_CXX_COMPILER": "/usr/bin/g++-13"
-            }
-        },
-        {
-            "name": "gcc_13_debug",
-            "displayName": "gcc-13-debug",
-            "inherits": "gcc_13",
-            "binaryDir": "${sourceDir}/build_debug",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug"
-            }
-        },
-        {
-            "name": "gcc_13_release",
-            "displayName": "gcc-13-release",
-            "inherits": "gcc_13",
-            "binaryDir": "${sourceDir}/build_release",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "RelWithDebInfo"
-            }
-        },
-        {
-            "name": "clang",
-            "inherits": "base",
-            "hidden": true,
-            "description": "Using compilers: C = /usr/bin/clang, CXX = /usr/bin/clang++",
-            "cacheVariables": {
-                "CMAKE_C_COMPILER": "/usr/bin/clang",
-                "CMAKE_CXX_COMPILER": "/usr/bin/clang++",
-                "CMAKE_LINKER_TYPE": "LLD"
-            }
-        },
-        {
-            "name": "clang_debug",
-            "displayName": "clang-debug",
-            "inherits": [
-                "clang",
-                "debug"
-            ]
-        },
-        {
-            "name": "clang_release",
-            "displayName": "clang-release",
-            "inherits": [
-                "clang",
-                "release"
-            ]
-        },
-        {
-            "name": "clang_18",
-            "inherits": "base",
-            "hidden": true,
-            "description": "Using compilers: C = /usr/lib/llvm18/bin/clang-18, CXX = /usr/lib/llvm18/bin/clang++-18",
-            "cacheVariables": {
-                "CMAKE_C_COMPILER": "/usr/lib/llvm18/bin/clang",
-                "CMAKE_CXX_COMPILER": "/usr/lib/llvm18/bin/clang++",
-                "CMAKE_LINKER_TYPE": "LLD"
-            }
-        },
-        {
-            "name": "clang_18_debug",
-            "displayName": "clang-18-debug",
-            "inherits": "clang_18",
-            "binaryDir": "${sourceDir}/build_debug",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "Debug"
-            }
-        },
-        {
-            "name": "clang_18_release",
-            "displayName": "clang-18-release",
-            "inherits": "clang_18",
-            "binaryDir": "${sourceDir}/build_release",
-            "cacheVariables": {
-                "CMAKE_BUILD_TYPE": "RelWithDebInfo"
-            }
-        }
-    ]
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "vcpkg",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "$env{VCPKG_ROOT}/scripts/buildsystems/vcpkg.cmake"
+      }
+    },
+    {
+      "name": "conan",
+      "hidden": true,
+      "cacheVariables": {
+        "CMAKE_TOOLCHAIN_FILE": "build/build/Release/generators/conan_toolchain.cmake"
+      }
+    },
+    {
+      "name": "san",
+      "hidden": true,
+      "environment": {
+        "LSAN_OPTIONS": "verbosity=1:log_threads=1"
+      }
+    },
+    {
+      "name": "ccache",
+      "cacheVariables": {
+        "CMAKE_CXX_COMPILER_LAUNCHER": "/usr/bin/ccache"
+      }
+    },
+    {
+      "name": "cpm",
+      "hidden": true,
+      "cacheVariables": {
+        "CPM_SOURCE_CACHE": "$env{HOME}/.cache/CPM"
+      }
+    },
+    {
+      "name": "base",
+      "hidden": true,
+      "inherits": [
+        "cpm"
+      ],
+      "generator": "Ninja",
+      "cacheVariables": {
+        "CMAKE_MAKE_PROGRAM": "/usr/bin/ninja",
+        "CMAKE_INSTALL_PREFIX": "${sourceDir}/install/${presetName}",
+        "CMAKE_EXPORT_COMPILE_COMMANDS": true,
+        "CMAKE_CXX_EXTENSIONS": false
+      }
+    },
+    {
+      "name": "debug",
+      "inherits": [
+        "base"
+      ],
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build_debug/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "release",
+      "inherits": [
+        "base"
+      ],
+      "hidden": true,
+      "binaryDir": "${sourceDir}/build_release/${presetName}",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "RelWithDebInfo"
+      }
+    },
+    {
+      "name": "gcc",
+      "hidden": true,
+      "description": "Using compilers: C = /usr/bin/gcc, CXX = /usr/bin/g++",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "/usr/bin/gcc",
+        "CMAKE_CXX_COMPILER": "/usr/bin/g++"
+      }
+    },
+    {
+      "name": "gcc_debug",
+      "displayName": "gcc-debug",
+      "inherits": [
+        "gcc",
+        "debug"
+      ]
+    },
+    {
+      "name": "gcc_release",
+      "displayName": "gcc-release",
+      "inherits": [
+        "gcc",
+        "release"
+      ]
+    },
+    {
+      "name": "gcc_14",
+      "inherits": "base",
+      "hidden": true,
+      "description": "Using compilers: C = /usr/bin/gcc, CXX = /usr/bin/g++",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "/usr/bin/gcc-14",
+        "CMAKE_CXX_COMPILER": "/usr/bin/g++-14"
+      }
+    },
+    {
+      "name": "gcc_14_debug",
+      "displayName": "gcc-14-debug",
+      "inherits": [
+        "gcc_14",
+        "debug"
+      ]
+    },
+    {
+      "name": "gcc_14_release",
+      "displayName": "gcc-14-release",
+      "inherits": [
+        "gcc_14",
+        "release"
+      ]
+    },
+    {
+      "name": "clang",
+      "inherits": [
+        "base"
+      ],
+      "hidden": true,
+      "description": "Using compilers: C = /usr/bin/clang, CXX = /usr/bin/clang++",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "/usr/bin/clang",
+        "CMAKE_CXX_COMPILER": "/usr/bin/clang++",
+        "CMAKE_LINKER_TYPE": "LLD",
+        "CMAKE_CXX_FLAGS": "-stdlib=libc++"
+      }
+    },
+    {
+      "name": "clang_debug",
+      "displayName": "clang-debug",
+      "inherits": [
+        "clang",
+        "debug"
+      ]
+    },
+    {
+      "name": "clang_release",
+      "displayName": "clang-release",
+      "inherits": [
+        "clang",
+        "release"
+      ]
+    },
+    {
+      "name": "clang_18",
+      "inherits": "clang",
+      "hidden": true,
+      "description": "Using compilers: C = /usr/lib/llvm18/bin/clang-18, CXX = /usr/lib/llvm18/bin/clang++-18",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "/usr/lib/llvm18/bin/clang",
+        "CMAKE_CXX_COMPILER": "/usr/lib/llvm18/bin/clang++"
+      }
+    },
+    {
+      "name": "clang_18_debug",
+      "displayName": "clang-18-debug",
+      "inherits": [
+        "clang_18",
+        "debug"
+      ]
+    },
+    {
+      "name": "clang_18_release",
+      "displayName": "clang-18-release",
+      "inherits": [
+        "clang_18",
+        "release"
+      ]
+    },
+    {
+      "name": "clang_19",
+      "inherits": "clang",
+      "hidden": true,
+      "description": "Using compilers: C = /usr/lib/llvm18/bin/clang-19, CXX = /usr/lib/llvm18/bin/clang++-19",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "/usr/lib/llvm18/bin/clang",
+        "CMAKE_CXX_COMPILER": "/usr/lib/llvm18/bin/clang++"
+      }
+    },
+    {
+      "name": "clang_19_debug",
+      "displayName": "clang-19-debug",
+      "inherits": [
+        "clang_19",
+        "debug"
+      ]
+    },
+    {
+      "name": "clang_19_release",
+      "displayName": "clang-19-release",
+      "inherits": [
+        "clang_19",
+        "release"
+      ]
+    }
+  ]
 }

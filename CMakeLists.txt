@@ -1,61 +1,85 @@
-cmake_minimum_required(VERSION 3.31.5)
-project(runcpp LANGUAGES CXX)
+cmake_minimum_required(VERSION 4.2.0)
+project(runcpp LANGUAGES CXX C)
 
-set(CMAKE_CXX_STANDARD 23)
-set(CMAKE_CXX_STANDARD_REQUIRED On)
+set(CMAKE_CXX_STANDARD 26)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
 
+include(cmake/CPM.cmake)
 include(cmake/sanitize.cmake)
 
-find_package(fmt CONFIG REQUIRED)
-find_package(scn CONFIG REQUIRED)
-find_package(spdlog CONFIG REQUIRED)
-find_package(EnTT CONFIG REQUIRED)
-find_package(Boost CONFIG REQUIRED COMPONENTS locale stacktrace_backtrace)
+CPMAddPackage("gh:fmtlib/fmt#12.1.0")
+CPMAddPackage("gh:eliaskosunen/scnlib#v4.0.1")
+CPMAddPackage("gh:skypjack/entt#v3.16.0")
+CPMAddPackage(
+        URI "gh:gabime/spdlog#v1.16.0"
+        OPTIONS "SPDLOG_BUILD_WARNINGS ON" "SPDLOG_NO_TLS ON"
+)
+CPMAddPackage(
+        URI "gh:boostorg/boost#boost-1.89.0"
+        OPTIONS "BOOST_ENABLE_CMAKE ON")
+CPMAddPackage("gh:NVIDIA/stdexec#nvhpc-25.09")
+CPMAddPackage("gh:kelbon/kelcoro#v1.4.2")
 
-add_executable(${CMAKE_PROJECT_NAME})
+find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
+
+# find_package(Clang CONFIG REQUIRED)
+# find_package(LLVM CONFIG REQUIRED)
+
+qt_add_executable(${CMAKE_PROJECT_NAME})
 
 add_subdirectory(ext)
 
-add_subdirectory(src/tasks)
+# add_subdirectory(src/tasks)
+
+set(AA_ENABLE_TESTING OFF)
+add_subdirectory(third_party/AnyAny)
 
 target_sources(
-    ${CMAKE_PROJECT_NAME}
-    PRIVATE
-    src/main.cpp
+        ${CMAKE_PROJECT_NAME}
+        PRIVATE
+        src/main.cpp
 )
 
 target_link_libraries(${CMAKE_PROJECT_NAME}
-    PUBLIC
-    ext
-    # fibonacci
+        PUBLIC
+        ext
+        anyanylib
 )
 
 # target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE fibonacci)
 
-add_subdirectory(tests)
-add_subdirectory(benchmarks)
+# add_subdirectory(tests)
+# add_subdirectory(benchmarks)
 
-target_compile_options(${CMAKE_PROJECT_NAME} PUBLIC -Wall -Wextra -pedantic)
+target_compile_options(${CMAKE_PROJECT_NAME} PUBLIC
+        -Wall
+        -Wextra
+        -pedantic
+)
+
 target_compile_options(${CMAKE_PROJECT_NAME} PUBLIC -fno-omit-frame-pointer)
 target_link_options(${CMAKE_PROJECT_NAME} PUBLIC -Wall -Wextra -pedantic)
 
-target_link_libraries(${CMAKE_PROJECT_NAME}
-    PUBLIC
-    fmt::fmt
-    scn::scn
-    spdlog::spdlog
-)
-
 target_compile_definitions(${CMAKE_PROJECT_NAME} PUBLIC
-    BOOST_STACKTRACE_USE_ADDR2LINE
+        BOOST_STACKTRACE_USE_ADDR2LINE
 )
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
-    Boost::headers
-    Boost::locale
-    Boost::stacktrace_backtrace
-    boost_stacktrace_from_exception
-    backtrace
-    dl
+        fmt::fmt
+        scn::scn
+        spdlog::spdlog
+        EnTT::EnTT
+        STDEXEC::stdexec
+        kelcorolib
+        Boost::headers
+        Boost::locale
+        Boost::stacktrace_backtrace
+        boost_stacktrace_from_exception
+        Boost::fiber
+        Boost::context
+        Boost::system
+        Qt6::Core
+        Qt6::Widgets
 )
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PUBLIC stdc++exp)
