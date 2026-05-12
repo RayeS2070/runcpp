@@ -39,7 +39,8 @@
       "name": "base",
       "hidden": true,
       "inherits": [
-        "cpm"
+        "cpm",
+        "ccache"
       ],
       "generator": "Ninja",
       "cacheVariables": {
@@ -119,6 +120,32 @@
       "displayName": "gcc-14-release",
       "inherits": [
         "gcc_14",
+        "release"
+      ]
+    },
+    {
+      "name": "gcc_trunk",
+      "inherits": "base",
+      "hidden": true,
+      "description": "Using compilers: C = /usr/bin/gcc, CXX = /usr/bin/g++",
+      "cacheVariables": {
+        "CMAKE_C_COMPILER": "/home/rayesus/.usr/gcc-trunk/bin/gcc",
+        "CMAKE_CXX_COMPILER": "/home/rayesus/.usr/gcc-trunk/bin/g++"
+      }
+    },
+    {
+      "name": "gcc_trunk_debug",
+      "displayName": "gcc-trunk-debug",
+      "inherits": [
+        "gcc_trunk",
+        "debug"
+      ]
+    },
+    {
+      "name": "gcc_trunk_release",
+      "displayName": "gcc-trunk-release",
+      "inherits": [
+        "gcc_trunk",
         "release"
       ]
     },

@@ -2,14 +2,20 @@
 #include <charconv>
 #include <cstddef>
 #include <execution>
+#include <inplace_vector>
 #include <map>
+#include <memory>
+#include <meta>
 #include <new>
 #include <print>
 #include <queue>
 #include <ranges>
 #include <stdexcept>
 #include <thread>
+#include <unordered_map>
+#include <valarray>
 #include <variant>
+#include <vector>
 
 #include <boost/asio/io_context.hpp>
 #include <boost/fiber/all.hpp>
@@ -20,12 +26,13 @@
 #include <fmt/ranges.h>
 #include <fmt/std.h>
 
+#include <llvm/Support/raw_ostream.h>
 #include <spdlog/spdlog.h>
 
-#include <QApplication>
-#include <QLabel>
-#include <QLayout>
-#include <QWindow>
+// #include <QApplication>
+// #include <QLabel>
+// #include <QLayout>
+// #include <QWindow>
 
 #include <scn/chrono.h>
 #include <scn/ranges.h>
@@ -37,6 +44,7 @@
 #include <kelcoro/kelcoro.hpp>
 
 #include <ext/async/awaitable.hpp>
+#include <ext/async/scheduler.hpp>
 #include <ext/stackfull_exception.hpp>
 #include <ext/try_invoke.hpp>
 
@@ -49,7 +57,6 @@ struct fmt::formatter<boost::stacktrace::stacktrace> : formatter<string_view> {
 };
 
 namespace {
-
 template <typename Functor, typename... Args>
 auto curry(Functor &&functor, Args &&...args) {
   return [functor = std::forward<Functor>(functor),
@@ -63,160 +70,150 @@ auto curry(Functor &&functor, Args &&...args) {
   };
 }
 
-// Пул потоков на базе std::thread
-class ThreadPool {
- public:
-  explicit ThreadPool(size_t n) : mIsDone(false) {
-    // Создаем n рабочих потоков
-    for (size_t i = 0; i < n; ++i) {
-      mWorkers.emplace_back([this] { Worker(); });
+struct Task {
+  struct promise_type {
+    Task get_return_object() { return Task{Handle::from_promise(*this)}; }
+    std::suspend_never initial_suspend() { return {}; }
+    std::suspend_never final_suspend() noexcept {
+      if (nextTask) {
+        nextTask->resume();
+      }
+      return {};
     }
-  }
+    void return_void() {}
+    void unhandled_exception() {}
+    std::optional<std::coroutine_handle<promise_type>> nextTask;
+  };
 
-  ~ThreadPool() {
-    // Сигнализируем потокам завершиться и пробуждаем их
-    mIsDone = true;
-    mCv.notify_all();
-    // Явно ждем завершения всех std::thread
-    for (auto &t : mWorkers) {
-      if (t.joinable()) {
-        t.join();
+  using Handle = std::coroutine_handle<promise_type>;
+  Handle coroutine;
+
+  struct Awaiter {
+    Task &task;
+
+    bool await_ready() const noexcept { return false; }
+    void await_suspend(std::coroutine_handle<promise_type> h) noexcept {
+      task.coroutine.promise().nextTask = h;
+    }
+    void await_resume() const noexcept {}
+  };
+
+  Awaiter operator co_await() noexcept { return Awaiter{*this}; }
+};
+
+using subscription_id_t = std::uint32_t;
+
+class Brocker {
+ public:
+  class SubscribeHandler {
+   public:
+    SubscribeHandler() = default;
+
+    SubscribeHandler(Brocker &brocker, subscription_id_t sid)
+        : brocker_(&brocker), sid_(sid) {
+      std::println("SubscribeHandler");
+    }
+
+    ~SubscribeHandler() {
+      if (brocker_) brocker_->Unsubscribe(sid_);
+      std::println("~SubscribeHandler");
+    }
+
+    SubscribeHandler(const SubscribeHandler &) = delete;
+    SubscribeHandler &operator=(const SubscribeHandler &) = delete;
+
+    SubscribeHandler(SubscribeHandler &&other) noexcept
+        : brocker_(std::exchange(other.brocker_, nullptr)),
+          sid_(std::exchange(other.sid_, 0u)) {
+      if (brocker_) {
+        brocker_->ChangeDeactivation(
+            sid_, std::bind_front(&SubscribeHandler::Deactivate, this));
       }
     }
 
-    // Уничтожаем оставшиеся корутины в очереди, чтобы избежать утечек
-    std::scoped_lock lock(mMutex);
-    while (!mTasks.empty()) {
-      mTasks.front().destroy();
-      mTasks.pop();
+    SubscribeHandler &operator=(SubscribeHandler &&other) noexcept {
+      brocker_ = std::exchange(other.brocker_, nullptr);
+      sid_ = std::exchange(other.sid_, 0u);
+
+      if (brocker_) {
+        brocker_->ChangeDeactivation(
+            sid_, std::bind_front(&SubscribeHandler::Deactivate, this));
+      }
+
+      return *this;
     }
+
+    subscription_id_t GetId() const { return sid_; }
+
+    void Deactivate() { brocker_ = nullptr; }
+
+   private:
+    Brocker *brocker_ = nullptr;
+    subscription_id_t sid_ = 0u;
+  };
+
+  using Subscription = std::function<void(std::string)>;
+  using HandleDeactivation = std::function<void()>;
+
+  struct SubscribeController {
+    Subscription subscription;
+    HandleDeactivation deactivation;
+  };
+
+  Brocker() { std::println("Brocker"); }
+
+  ~Brocker() {
+    for (auto &[_, deactivation] : map_ | std::views::values) deactivation();
+    std::println("~Brocker");
   }
 
-  // Добавить корутину в очередь
-  void Schedule(std::coroutine_handle<> h) {
-    {
-      std::scoped_lock lock(mMutex);
-      mTasks.push(h);
-    }
-    mCv.notify_one();
+  [[nodiscard]] SubscribeHandler Sunscribe(
+      std::function<void(std::string)> callback) {
+    auto sid = ++counter_;
+    SubscribeHandler handler(*this, sid);
+    std::ignore = map_.emplace(
+        sid, SubscribeController{.subscription = callback,
+                                 .deactivation = std::bind_front(
+                                     &SubscribeHandler::Deactivate, &handler)});
+    std::println("Subscribed");
+
+    return handler;
   }
 
-  operator bool() const noexcept { return !mTasks.empty(); }
+  void Send(subscription_id_t sid, std::string data) {
+    if (auto it = map_.find(sid); it != map_.end())
+      it->second.subscription(std::move(data));
+  }
+
+  void SendAll(std::string data) {
+    std::println("Send to all");
+    for (auto &&[_, controller] : map_) controller.subscription(data);
+  }
 
  private:
-  void Worker() {
-    while (!mIsDone) {
-      std::coroutine_handle<> h;
-      {
-        std::unique_lock<std::mutex> lock(mMutex);
-        mCv.wait(lock, [&] { return mIsDone || !mTasks.empty(); });
-        if (mIsDone && mTasks.empty())
-          return;  // выходим, когда завершили все задачи
-        h = mTasks.front();
-        mTasks.pop();
-      }
-      h.resume();  // возобновляем корутину
+  void Unsubscribe(subscription_id_t sid) {
+    std::println("Unsubscribed");
+    map_.erase(sid);
+  }
+
+  void ChangeDeactivation(subscription_id_t sid,
+                          std::function<void()> deactivation) {
+    if (auto it = map_.find(sid); it != map_.end()) {
+      it->second.deactivation = deactivation;
+      std::println("Deactivation func changed");
     }
   }
 
-  std::vector<std::thread> mWorkers;           // рабочие потоки
-  std::queue<std::coroutine_handle<>> mTasks;  // очередь корутин
-  std::mutex mMutex;                           // защитный мьютекс
-  std::condition_variable mCv;                 // условная переменная
-  std::atomic<bool> mIsDone;                   // флаг завершения
+  subscription_id_t counter_{0u};
+  std::unordered_map<subscription_id_t, SubscribeController> map_;
 };
 
-// Awaiter для планирования на пул
-struct ScheduleOnPool {
-  ThreadPool &mPool;
-
-  bool await_ready() const noexcept { return false; }
-  void await_suspend(std::coroutine_handle<> h) noexcept {
-    mPool.Schedule(h);  // ставим в очередь
-  }
-  void await_resume() noexcept {}
-};
-
-using Foo = std::tuple<std::int32_t, std::string>;
-
-using Foos = std::vector<Foo>;
+using SubscribeHandler = Brocker::SubscribeHandler;
 
 }  // namespace
 
-/*
 auto main([[maybe_unused]] int argc, [[maybe_unused]] char *argv[]) -> int {
   using namespace std::string_view_literals;
 
-  Foos foos{};
-
-  auto range = foos | std::views::elements<0>;
-}
-*/
-
-struct Env {
-  using mutex = boost::fibers::mutex;
-  using condition_variable_any = boost::fibers::condition_variable_any;
-  using thread = std::thread;
-
-  condition_variable_any cv_;
-  mutex mtx_;
-  thread worker_;
-
-  explicit Env() {
-    using boost::fibers::use_scheduling_algorithm;
-    using boost::fibers::algo::work_stealing;
-
-    worker_ = thread([this]() {
-      use_scheduling_algorithm<work_stealing>(2);
-      mtx_.lock();
-      cv_.wait(mtx_);
-      mtx_.unlock();
-    });
-    use_scheduling_algorithm<work_stealing>(2);
-  }
-
-  ~Env() {
-    cv_.notify_all();
-    worker_.join();
-  }
-};
-
-auto &GetFibers() {
-  static std::vector<boost::fibers::fiber> fibers;
-  return fibers;
-}
-
-auto &GetEnvironment() {
-  static Env env;
-  return env;
-}
-
-void fiber_func(int id) {
-  std::println("fiber id = {}, thread id = {}", id, std::this_thread::get_id());
-}
-
-// int main() {
-//   std::ignore = GetFibers();
-//   auto &env = GetEnvironment();
-//   for (int i = 1; i <= 3; ++i) {
-//     GetFibers().emplace_back(fiber_func, i);
-//   }
-//   for (auto &f : GetFibers()) {
-//     f.join();
-//   }
-//   return 0;
-// }
-
-int main(int argc, char *argv[]) {
-  std::ignore = ext::try_invoke([] { throw 1; });
-
-  QApplication app(argc, argv);
-
-  QWidget window;
-  window.resize(320, 240);
-  window.show();
-  window.setWindowTitle(
-      QApplication::translate("toplevel", "Top-level widget"));
-
-  return app.exec();
+  return 0;
 }

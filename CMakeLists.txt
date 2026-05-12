@@ -9,24 +9,31 @@ include(cmake/CPM.cmake)
 include(cmake/sanitize.cmake)
 
 CPMAddPackage("gh:fmtlib/fmt#12.1.0")
-CPMAddPackage("gh:eliaskosunen/scnlib#v4.0.1")
+# CPMAddPackage("gh:eliaskosunen/scnlib#v4.0.1")
 CPMAddPackage("gh:skypjack/entt#v3.16.0")
 CPMAddPackage(
         URI "gh:gabime/spdlog#v1.16.0"
         OPTIONS "SPDLOG_BUILD_WARNINGS ON" "SPDLOG_NO_TLS ON"
 )
 CPMAddPackage(
-        URI "gh:boostorg/boost#boost-1.89.0"
+        URI "gh:boostorg/boost#boost-1.91.0"
         OPTIONS "BOOST_ENABLE_CMAKE ON")
 CPMAddPackage("gh:NVIDIA/stdexec#nvhpc-25.09")
 CPMAddPackage("gh:kelbon/kelcoro#v1.4.2")
+# CPMAddPackage("gh:llvm/llvm-project#llvmorg-22.1.3")
 
 find_package(Qt6 REQUIRED COMPONENTS Core Widgets)
+
+find_package(TBB REQUIRED)
 
 # find_package(Clang CONFIG REQUIRED)
 # find_package(LLVM CONFIG REQUIRED)
 
-qt_add_executable(${CMAKE_PROJECT_NAME})
+if (TARGET Qt6::Core)
+        qt_add_executable(${CMAKE_PROJECT_NAME})
+else()
+        add_executable(${CMAKE_PROJECT_NAME})
+endif()
 
 add_subdirectory(ext)
 
@@ -66,7 +73,7 @@ target_compile_definitions(${CMAKE_PROJECT_NAME} PUBLIC
 )
 target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
         fmt::fmt
-        scn::scn
+        # scn::scn
         spdlog::spdlog
         EnTT::EnTT
         STDEXEC::stdexec
@@ -78,9 +85,11 @@ target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE
         Boost::fiber
         Boost::context
         Boost::system
-        Qt6::Core
-        Qt6::Widgets
+        # Qt6::Core
+        # Qt6::Widgets
 )
+
+target_link_libraries(${CMAKE_PROJECT_NAME} PRIVATE TBB::tbb)
 
 target_link_libraries(${CMAKE_PROJECT_NAME} PUBLIC stdc++exp)
 
